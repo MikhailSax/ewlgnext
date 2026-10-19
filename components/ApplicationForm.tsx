@@ -151,8 +151,8 @@ export default function ApplicationForm() {
                         <div className="mt-10 md:mt-12 space-y-4 md:space-y-5 border-t border-ink/10 pt-6 md:pt-8">
                             <ContactLine
                                 label="Telegram"
-                                value="@ewlg_bot"
-                                href="https://t.me/ewlg_bot"
+                                value="@EWLG_ClientBot"
+                                href="https://t.me/EWLG_ClientBot"
                                 external
                             />
                             <ContactLine
@@ -162,8 +162,8 @@ export default function ApplicationForm() {
                             />
                             <ContactLine
                                 label="Email"
-                                value="EWLGlog@yandex.com"
-                                href="mailto:EWLGlog@yandex.com"
+                                value="sales@ewlgroup.ru"
+                                href="mailto:sales@ewlgroup.ru"
                             />
                             <ContactLine label="География" value="Гуанчжоу · Москва · Минск · Aлматы · Дубай "/>
                         </div>

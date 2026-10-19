@@ -56,9 +56,9 @@ export default function Footer() {
             </div>
             <ul className="space-y-2 text-sm">
               <li>
-                <a href="https://t.me/ewlg_bot" target="_blank" rel="noopener noreferrer" className="hover:text-cream transition-colors inline-flex items-center gap-2">
+                <a href="https://t.me/EWLG_ClientBot" target="_blank" rel="noopener noreferrer" className="hover:text-cream transition-colors inline-flex items-center gap-2">
                   <span className="font-mono text-[10px] text-brand-400">TG</span>
-                  @ewlg_bot
+                  @EWLG_ClientBot
                 </a>
               </li>
               <li className="inline-flex items-center gap-2">
@@ -66,8 +66,8 @@ export default function Footer() {
                 KSN990903
               </li>
               <li>
-                <a href="mailto:EWLGlog@yandex.com" className="hover:text-cream transition-colors break-all">
-                  EWLGlog@yandex.com
+                <a href="mailto:sales@ewlgroup.ru" className="hover:text-cream transition-colors break-all">
+                  sales@ewlgroup.ru
                 </a>
               </li>
               <li className="pt-2 text-cream/40">Москва · Минск · Алматы · Дубай</li>

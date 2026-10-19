@@ -58,13 +58,13 @@ export default function WeChatPage() {
                                 <div className="absolute top-4 right-4 font-mono text-[10px] tracking-widest text-ink/40 uppercase">
                                     EWLG · WECHAT
                                 </div>
-                                <div className="bg-white p-4 sm:p-6 mt-6">
+                                <div className="p-4 sm:p-6 mt-6">
                                     <Image
                                         src="/wechat-qr.jpg"
                                         alt={`QR-код WeChat — ${WECHAT_ID}`}
                                         width={880}
                                         height={1160}
-                                        className="w-full h-auto"
+                                        className="w-full h-auto mix-blend-multiply"
                                         priority
                                     />
                                 </div>

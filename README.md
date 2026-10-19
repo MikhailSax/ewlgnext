@@ -45,9 +45,9 @@ http://localhost:3000
 Интеграция (email / Telegram / БД) — в `app/api/application/route.ts`.
 
 ## Контакты компании
-- Telegram: @ewlg_bot
+- Telegram: @EWLG_ClientBot
 - WeChat: KSN990903
-- Email: EWLGlog@yandex.com
+- Email: sales@ewlgroup.ru
 
 ## Цифры (с сайта)
 3 года на рынке · 50 000 тонн доставленных грузов · 500+ клиентов
