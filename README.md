@@ -38,11 +38,24 @@ http://localhost:3000
 Чтобы поменять текст услуги — правишь объект в `lib/services.ts`, страница обновится автоматически.
 
 ## Заявки
-Форма → `POST /api/application` (name, phone, comment).
-Сохраняется в `data/applications.json` + лог в консоль.
-Просмотр: http://localhost:3000/api/application
+Форма → `POST /api/application` (name, phone, comment, consent, requestId, captchaToken).
+Обработчик проверяет капчу и поля, затем параллельно отправляет заявку на почту (SMTP)
+и в EWLG ERP (раздел «Сделки»: клиент, сделка и задача на звонок). Код — `app/api/application/route.ts`,
+передача в ERP — `lib/erp.ts`.
 
-Интеграция (email / Telegram / БД) — в `app/api/application/route.ts`.
+Форма ошибается, только если ни один настроенный канал не принял заявку; повтор уходит
+с тем же `requestId`, и ERP не создаёт дубль сделки.
+
+### Переменные окружения (Vercel → Settings → Environment Variables, без `NEXT_PUBLIC_`)
+| Переменная | Значение |
+| --- | --- |
+| `EWLG_ERP_LEADS_URL` | `https://<адрес ERP>/api/integrations/website/leads` (только HTTPS; `http://localhost` — для локальной проверки) |
+| `EWLG_WEBSITE_CLIENT_SECRET` | Тот же секрет, что в ERP (`openssl rand -hex 32`) |
+| `SMTP_USER`, `SMTP_PASS`, `MAIL_TO` | Почта Яндекса для уведомлений |
+| `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Капча Cloudflare Turnstile |
+
+Если `EWLG_ERP_LEADS_URL` или секрет не заданы, заявки уходят только на почту.
+Настройка на стороне ERP — `docs/WEBSITE-LEADS-RU.md` в поставке ERP.
 
 ## Контакты компании
 - Telegram: @EWLG_ClientBot

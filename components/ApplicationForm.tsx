@@ -20,6 +20,10 @@ export default function ApplicationForm() {
     const [status, setStatus] = useState<Status>("idle");
     const [errorMsg, setErrorMsg] = useState("");
 
+    // ID текущей отправки: тот же при повторе с теми же данными (ERP не создаст дубль),
+    // новый — если данные изменились или предыдущая заявка принята.
+    const submissionRef = useRef<{ id: string; snapshot: string } | null>(null);
+
     const turnstileRef = useRef<HTMLDivElement | null>(null);
     const widgetIdRef = useRef<string | null>(null);
 
@@ -72,7 +76,8 @@ export default function ApplicationForm() {
     const validate = () => {
         if (name.trim().length < 2) return "Укажите ваше имя";
         const digits = phone.replace(/\D/g, "");
-        if (digits.length < 7) return "Проверьте номер телефона";
+        if (digits.length < 7 || digits.length > 15 || !/^\+?[\d\s().-]+$/.test(phone.trim()))
+            return "Проверьте номер телефона";
         if (!consent) return "Подтвердите согласие на обработку персональных данных";
         if (CAPTCHA_ENABLED && !captchaToken) return "Подтвердите, что вы не робот";
         return null;
@@ -90,20 +95,27 @@ export default function ApplicationForm() {
         setStatus("loading");
         setErrorMsg("");
 
+        const fields = {name: name.trim(), phone: phone.trim(), comment: comment.trim()};
+        const snapshot = JSON.stringify(fields);
+        if (submissionRef.current?.snapshot !== snapshot) {
+            submissionRef.current = {id: "form-" + newId(), snapshot};
+        }
+
         try {
             const res = await fetch("/api/application", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({
-                    name: name.trim(),
-                    phone: phone.trim(),
-                    comment: comment.trim(),
+                    ...fields,
+                    consent,
+                    requestId: submissionRef.current.id,
                     captchaToken,
                 }),
             });
 
             if (!res.ok) throw new Error("Не удалось отправить заявку");
 
+            submissionRef.current = null;
             setStatus("success");
             setName("");
             setPhone("");
@@ -283,7 +295,12 @@ export default function ApplicationForm() {
     );
 }
 
-type FieldCommon = { label: string; hint: string };
+function newId(): string {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+    return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+}
+
+type FieldCommon ={ label: string; hint: string };
 type InputFieldProps = FieldCommon & { as?: "input" } & React.InputHTMLAttributes<HTMLInputElement>;
 type TextareaFieldProps = FieldCommon & { as: "textarea" } & React.TextareaHTMLAttributes<HTMLTextAreaElement>;
 type FieldProps = InputFieldProps | TextareaFieldProps;

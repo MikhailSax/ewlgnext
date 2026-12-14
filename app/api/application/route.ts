@@ -1,5 +1,6 @@
 import {NextRequest, NextResponse} from "next/server";
 import nodemailer from "nodemailer";
+import {erpConfigured, forwardToErp, REQUEST_ID_RE} from "@/lib/erp";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -128,7 +129,14 @@ async function sendEmail(app: Application): Promise<{ ok: boolean; error?: strin
  */
 
 export async function POST(req: NextRequest) {
-    let body: { name?: string; phone?: string; comment?: string; captchaToken?: string };
+    let body: {
+        name?: string;
+        phone?: string;
+        comment?: string;
+        captchaToken?: string;
+        consent?: boolean;
+        requestId?: string;
+    };
     try {
         body = await req.json();
     } catch {
@@ -143,20 +151,34 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ok: false, error: "Captcha failed"}, {status: 400});
     }
 
-    // 2) Валидация
-    const name = (body.name || "").toString().trim().slice(0, 120);
-    const phone = (body.phone || "").toString().trim().slice(0, 40);
-    const comment = (body.comment || "").toString().trim().slice(0, 2000);
+    // 2) Валидация (правила совпадают с проверкой в ERP, чтобы ERP не отклоняла заявки)
+    if (body.consent !== true) {
+        return NextResponse.json({ok: false, error: "Consent required"}, {status: 400});
+    }
+    const name = (body.name || "").toString().replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120);
+    const phone = (body.phone || "").toString().replace(/\s+/g, " ").trim();
+    const comment = (body.comment || "")
+        .toString()
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+        .trim()
+        .slice(0, 2000);
 
     if (name.length < 2) {
         return NextResponse.json({ok: false, error: "Name too short"}, {status: 400});
     }
-    if (phone.replace(/\D/g, "").length < 7) {
-        return NextResponse.json({ok: false, error: "Phone too short"}, {status: 400});
+    const phoneDigits = phone.replace(/\D/g, "").length;
+    if (phone.length > 48 || !/^\+?[\d ().-]+$/.test(phone) || phoneDigits < 7 || phoneDigits > 15) {
+        return NextResponse.json({ok: false, error: "Invalid phone"}, {status: 400});
     }
 
+    // ID отправки приходит из формы и сохраняется при повторе — так ERP не создаст дубль сделки.
+    const requestId =
+        typeof body.requestId === "string" && REQUEST_ID_RE.test(body.requestId)
+            ? body.requestId
+            : `app_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
     const application: Application = {
-        id: `app_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+        id: requestId,
         name,
         phone,
         comment,
@@ -165,18 +187,35 @@ export async function POST(req: NextRequest) {
 
     console.log("Новая заявка EWLG:", JSON.stringify(application));
 
-    // 3) Доставка (сейчас только на почту)
-    const mail = await sendEmail(application);
+    // 3) Доставка: почта и ERP параллельно
+    const toErp = erpConfigured()
+        ? forwardToErp({requestId, name, phone, comment, consent: true}).then(
+            (r) => ({ok: true as const, dealId: r.deal_id}),
+            (e) => ({ok: false as const, error: String(e)})
+        )
+        : null;
+    const [mail, erp] = await Promise.all([sendEmail(application), toErp]);
     if (!mail.ok) console.warn("На почту не доставлено:", mail.error);
+    if (erp && !erp.ok) console.error("В ERP не доставлено:", requestId, erp.error);
+    if (erp?.ok) console.log("Заявка в ERP:", requestId, "→ сделка", erp.dealId);
 
     // Когда бот переедет на сервер — раскомментируй:
     // const bot = await forwardToBot(application);
     // if (!bot.ok) console.warn("Боту не доставлено:", bot.error);
 
+    // Ошибка, только если настроенные каналы есть и ни один не принял заявку:
+    // форма покажет ошибку, повтор уйдёт с тем же requestId.
+    const smtpConfigured = !!(process.env.SMTP_USER && process.env.SMTP_PASS);
+    const anyConfigured = smtpConfigured || !!erp;
+    if (anyConfigured && !mail.ok && !erp?.ok) {
+        return NextResponse.json({ok: false, error: "Delivery failed", id: requestId}, {status: 502});
+    }
+
     return NextResponse.json({
         ok: true,
-        id: application.id,
+        id: requestId,
         deliveredMail: mail.ok,
+        deliveredErp: erp ? erp.ok : undefined,
         // deliveredBot: bot.ok,
     });
 }
